@@ -1,0 +1,22 @@
+{
+  "_about": "Copy to <your Hermes home>/plugin-data/chat-to-action-tracker/projects.json. Per-project settings: leave empty and the board is drawn from Hermes Projects as they are.",
+  "display_names": {},
+  "project_tabs": [],
+  "_example_display_names": {
+    "<project id>": "A friendlier name"
+  },
+  "_example_project_tabs": [
+    {
+      "project_id": "<project id>",
+      "label": "Tab name"
+    },
+    {
+      "project_ids": [
+        "<lead project id>",
+        "<other project id>"
+      ],
+      "label": "Merged tab"
+    }
+  ],
+  "routine_job_prefixes": []
+}

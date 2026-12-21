@@ -1,0 +1,29 @@
+{
+  "project": "p_2b3c4d5e",
+  "steps": [
+    {
+      "name": "Draw the plans",
+      "card_ids": [
+        "t_b0000003"
+      ]
+    },
+    {
+      "name": "Order the frame kit",
+      "card_ids": [
+        "t_b0000001"
+      ]
+    },
+    {
+      "name": "Raise the frame",
+      "card_ids": [
+        "t_b0000004"
+      ]
+    },
+    {
+      "name": "Fit the doors and roof",
+      "card_ids": [
+        "t_b0000005"
+      ]
+    }
+  ]
+}

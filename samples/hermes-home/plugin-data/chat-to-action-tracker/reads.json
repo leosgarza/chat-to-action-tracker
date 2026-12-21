@@ -1,0 +1,43 @@
+{
+  "portfolio": {
+    "as_of": "2026-12-12",
+    "headline": "Two projects are moving; one is parked until a scanner turns up."
+  },
+  "projects": {
+    "p_1a2b3c4d": {
+      "as_of": "2026-12-12",
+      "headline": "Hall booked, pilot topic still open",
+      "purpose": "Run a monthly workshop series for the neighbourhood.",
+      "changed": [
+        "The community hall is booked for the first Saturday.",
+        "The schedule draft is ready to review."
+      ],
+      "read": "On track, waiting on the topic choice.",
+      "show": [
+        "kpis",
+        "recent",
+        "owner_asks"
+      ],
+      "owner_asks": [
+        "Choose the pilot workshop topic"
+      ]
+    },
+    "p_2b3c4d5e": {
+      "as_of": "2026-12-12",
+      "headline": "Frame ordered, roof panels being cut",
+      "purpose": "Put up a small greenhouse behind the community garden.",
+      "changed": [
+        "The frame kit is ordered and arrives Friday.",
+        "The ground is level and checked.",
+        "Roof panels are being cut; doors are in review."
+      ],
+      "read": "On track. The door fit is the next thing to check.",
+      "show": [
+        "kpis",
+        "recent",
+        "owner_asks"
+      ],
+      "owner_asks": []
+    }
+  }
+}

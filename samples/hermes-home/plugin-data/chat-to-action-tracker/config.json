@@ -1,0 +1,12 @@
+{
+  "plan_steps_dir": "plans",
+  "notes_path": "notes.json",
+  "reads_path": "reads.json",
+  "routine_job_prefixes": [
+    "nightly-digest-"
+  ],
+  "hermes_updates": {
+    "enabled": true,
+    "fixture": "updates-fixture.json"
+  }
+}

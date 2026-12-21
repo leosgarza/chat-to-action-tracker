@@ -1,0 +1,10 @@
+{
+  "installed_text": "Hermes Agent v1.2.0 (2026.12.1)",
+  "release": {
+    "tag_name": "v1.3.0",
+    "name": "Hermes 1.3.0",
+    "published_at": "2026-12-10T12:00:00Z",
+    "html_url": "https://github.com/NousResearch/hermes-agent/releases/tag/v1.3.0",
+    "body": "## ✨ Highlights\n\n- **Faster project switching** — jump between projects without reloading.\n- **Clearer job history** — every run shows what it changed.\n- **Calmer notifications** — one summary instead of many pings.\n\n---\n"
+  }
+}

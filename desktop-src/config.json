@@ -1,0 +1,9 @@
+{
+  "pluginId": "chat-to-action-tracker",
+  "name": "CAT",
+  "fullName": "Chat-to-Action Tracker (CAT)",
+  "route": "/chat-to-action-tracker",
+  "boardPathPrefix": "/genui-board/",
+  "sidebarOrder": 52,
+  "autoOpenCooldownMs": 15000
+}

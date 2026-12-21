@@ -1,0 +1,25 @@
+{
+  "_about": "Copy to <your Hermes home>/plugin-data/chat-to-action-tracker/config.json and change what you want. Every key is optional; relative paths mean 'next to this file'.",
+  "board_id": null,
+  "labels": {
+    "portfolio_tab": "Portfolio",
+    "updates_tab": "Hermes updates"
+  },
+  "max_project_tabs": 4,
+  "merge_sub_projects": true,
+  "routine_job_prefixes": [],
+  "plan_steps_dir": null,
+  "reviewer_profiles": [
+    "reviewer"
+  ],
+  "project_homes_path": null,
+  "draft_chat_id": null,
+  "hermes_updates": {
+    "enabled": true
+  },
+  "source_paths": [],
+  "source_modules": [],
+  "jargon_words": null,
+  "notes_path": null,
+  "reads_path": null
+}

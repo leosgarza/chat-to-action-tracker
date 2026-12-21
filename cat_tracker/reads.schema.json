@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Chat-to-Action Tracker curated storyboard reads",
+  "type": "object",
+  "required": [
+    "portfolio",
+    "projects"
+  ],
+  "properties": {
+    "portfolio": {
+      "type": "object",
+      "required": [
+        "as_of",
+        "headline"
+      ],
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "headline": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "projects": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/projectRead"
+      }
+    }
+  },
+  "$defs": {
+    "projectRead": {
+      "type": "object",
+      "required": [
+        "as_of",
+        "headline",
+        "read",
+        "show"
+      ],
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "when": {
+          "enum": [
+            "rework_per_job_up",
+            "unlinked_share_over_10",
+            "project_parked_but_active"
+          ]
+        },
+        "headline": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 3
+        },
+        "read": {
+          "type": "string"
+        },
+        "show": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "kpis",
+              "trend",
+              "recent",
+              "rework",
+              "owner_asks"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "owner_asks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "deeper": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "run"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "run": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

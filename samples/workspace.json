@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "settings": {
+    "by_hand": true,
+    "live_listener": false,
+    "nightly_sweep": false,
+    "board_quotes": false
+  },
+  "projects": [
+    {
+      "id": "sample-harbor",
+      "name": "Harbor Workspace",
+      "purpose": "A shared place to plan, review and deliver community workshops.",
+      "priority": "1 \u00b7 Focus",
+      "position": "Workshop foundation delivered.",
+      "summary": "Venue and format are ready. Review the pilot proposal before committing the next workshop.",
+      "next": "Choose the pilot workshop scope.",
+      "risk": "Venue availability must be reconfirmed before scheduling.",
+      "roadmap": [
+        [
+          "Discovery",
+          "done",
+          "Delivered",
+          "Needs and audience agreed."
+        ],
+        [
+          "Foundation",
+          "done",
+          "Latest delivered",
+          "Venue shortlist and format ready."
+        ],
+        [
+          "Pilot plan",
+          "proposed",
+          "Needs your review",
+          "Select the saved pilot proposal."
+        ],
+        [
+          "Pilot event",
+          "proposed",
+          "Not authorized",
+          "Starts only after approval."
+        ],
+        [
+          "Repeat series",
+          "proposed",
+          "Future outcome",
+          "Evaluate pilot evidence first."
+        ]
+      ],
+      "workstreams": [
+        [
+          "Discovery",
+          "done",
+          "Participant needs and workshop format documented."
+        ],
+        [
+          "Venue",
+          "done",
+          "Two accessible options shortlisted."
+        ],
+        [
+          "Pilot planning",
+          "proposed",
+          "Saved proposal ready for owner review."
+        ],
+        [
+          "Operations",
+          "blocked",
+          "Team must reconfirm venue availability."
+        ]
+      ],
+      "checkpoints": [
+        [
+          "sample-harbor-format",
+          "Workshop format agreed",
+          "Sample checkpoint \u00b7 milestone 2",
+          "A two-hour practical session, with an accessible venue and a short feedback round."
+        ],
+        [
+          "sample-harbor-needs",
+          "Needs discovery complete",
+          "Sample checkpoint \u00b7 milestone 1",
+          "The fictional audience prefers hands-on workshops with clear take-home results."
+        ]
+      ]
+    },
+    {
+      "id": "sample-field",
+      "name": "Field Notes",
+      "purpose": "Turn recurring observations into a useful, searchable field guide.",
+      "priority": "2 \u00b7 Being handled",
+      "position": "Index structure is in review.",
+      "summary": "The team is checking navigation and citations. No owner decision is recorded.",
+      "next": "Finish independent review of the sample index.",
+      "risk": "Review is team-owned; it is not an owner approval request.",
+      "roadmap": [
+        [
+          "Collect",
+          "done",
+          "Delivered",
+          "Source examples gathered."
+        ],
+        [
+          "Structure",
+          "done",
+          "Delivered",
+          "Topics and metadata selected."
+        ],
+        [
+          "Review",
+          "review",
+          "Team review",
+          "Check navigation and citations."
+        ],
+        [
+          "Publish internally",
+          "proposed",
+          "Future outcome",
+          "Only after review."
+        ],
+        [
+          "Improve",
+          "proposed",
+          "Later",
+          "Use reader feedback."
+        ]
+      ],
+      "workstreams": [
+        [
+          "Collection",
+          "done",
+          "Representative notes retained."
+        ],
+        [
+          "Index review",
+          "review",
+          "Navigation and source checks underway."
+        ]
+      ],
+      "checkpoints": [
+        [
+          "sample-field-collect",
+          "Source examples collected",
+          "Sample checkpoint \u00b7 milestone 1",
+          "A synthetic source pack is ready for review."
+        ]
+      ]
+    },
+    {
+      "id": "sample-archive",
+      "name": "Archive Refresh",
+      "purpose": "Make an old archive easier to navigate without moving originals.",
+      "priority": "3 \u00b7 Parked",
+      "position": "Exploration parked by choice.",
+      "summary": "The idea is retained for later discussion. No work is commissioned.",
+      "next": "Revisit after the workshop pilot.",
+      "risk": "Parked does not mean completed or approved.",
+      "roadmap": [
+        [
+          "Capture",
+          "done",
+          "Captured",
+          "Idea and reason retained."
+        ],
+        [
+          "Discuss",
+          "proposed",
+          "Parked",
+          "Wait for a later priority review."
+        ],
+        [
+          "Propose",
+          "proposed",
+          "Not planned",
+          "No scope approved."
+        ],
+        [
+          "Execute",
+          "proposed",
+          "Not authorized",
+          "No jobs exist."
+        ],
+        [
+          "Review",
+          "proposed",
+          "Future",
+          "No outcome inferred."
+        ]
+      ],
+      "workstreams": [
+        [
+          "Idea",
+          "proposed",
+          "Preserved for a later discussion."
+        ]
+      ],
+      "checkpoints": []
+    }
+  ],
+  "items": [
+    {
+      "id": "sample-pilot",
+      "projectId": "sample-harbor",
+      "title": "Prepare the first pilot workshop",
+      "kind": "proposal",
+      "status": "proposed",
+      "summary": "Prepare one workshop plan and a readiness checklist; do not book or spend.",
+      "scope": "Create a two-hour agenda, participant handout outline and venue readiness checklist. Compare both shortlisted venues. Bring unresolved scheduling and budget choices back to the owner. No reservations, spending, invitations or actual job dispatch are included in this sample.",
+      "criteria": "A readable agenda, accessible venue comparison and readiness checklist are available together. Independent review checks completeness. Any owner decision is stated explicitly.",
+      "team": "Proposed: builder \u2192 independent reviewer (illustrative roles, not saved bot assignments)",
+      "effort": "Illustrative agent effort: 2\u20134 hours; not an elapsed delivery promise.",
+      "start": "Requires explicit human approval; venue confirmation before scheduling.",
+      "milestone": "Pilot plan"
+    },
+    {
+      "id": "sample-harbor-format",
+      "projectId": "sample-harbor",
+      "title": "Workshop format agreed",
+      "kind": "existing_task",
+      "status": "done",
+      "summary": "Fictional delivered outcome; not a real task link."
+    },
+    {
+      "id": "sample-harbor-needs",
+      "projectId": "sample-harbor",
+      "title": "Needs discovery complete",
+      "kind": "existing_task",
+      "status": "done",
+      "summary": "Fictional delivered outcome; not a real task link."
+    },
+    {
+      "id": "sample-venue",
+      "projectId": "sample-harbor",
+      "title": "Reconfirm venue availability",
+      "kind": "existing_task",
+      "status": "blocked",
+      "summary": "Team-owned sample blocker; no owner action is requested."
+    },
+    {
+      "id": "sample-index",
+      "projectId": "sample-field",
+      "title": "Review the field-guide index",
+      "kind": "existing_task",
+      "status": "review",
+      "summary": "Team-owned fictional review. Source and navigation checks are pending."
+    },
+    {
+      "id": "sample-field-collect",
+      "projectId": "sample-field",
+      "title": "Source examples collected",
+      "kind": "existing_task",
+      "status": "done",
+      "summary": "Synthetic source pack prepared."
+    }
+  ],
+  "notes": {}
+}

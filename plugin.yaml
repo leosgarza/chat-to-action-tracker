@@ -1,0 +1,23 @@
+manifest_version: 2
+name: chat-to-action-tracker
+version: "0.3.0"
+description: >-
+  Chat-to-Action Tracker (CAT): Catch what matters in chat. Follow it to done. Type /cat catch in a Hermes chat and CAT shows the
+  ideas, decisions and promises in it, each with the exact words it came from; you choose what to save or track, and nothing is
+  added until you do. A CAT button in the Hermes Desktop sidebar opens a board drawn from your own Hermes Projects and Kanban:
+  what waits on you (and why), what is moving, where every project stands, and what finished. Two opt-in switches add a live
+  listener (the AI you are already chatting with adds one short line when it hears something worth keeping) and a nightly sweep
+  that files possible catches from the day's chats for you to keep or skip. Capture never makes a model call of its own; the
+  nightly sweep uses the model you name when you turn it on. The one network read is the optional Hermes-updates tile (a GET of
+  the public Hermes release page), which a setting turns off. Needs the hermes-genui plugin.
+author: Leo Garza
+license: MIT
+tags: [desktop, dashboard, projects, kanban]
+requires_hermes: ">=1.0.3"
+requires_plugins:
+  - id: hermes-genui
+    version_range: ">=0.4.0"
+provides_tools:
+  - cat_catch
+provides_hooks:
+  - pre_llm_call

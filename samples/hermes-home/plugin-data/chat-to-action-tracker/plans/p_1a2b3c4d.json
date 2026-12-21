@@ -1,0 +1,23 @@
+{
+  "project": "p_1a2b3c4d",
+  "steps": [
+    {
+      "name": "Set the workshop dates",
+      "done": true
+    },
+    {
+      "name": "Book the community hall",
+      "card_ids": [
+        "t_a0000002"
+      ]
+    },
+    {
+      "name": "Choose the pilot topic (your call)",
+      "done": false
+    },
+    {
+      "name": "Run the pilot workshop",
+      "done": false
+    }
+  ]
+}

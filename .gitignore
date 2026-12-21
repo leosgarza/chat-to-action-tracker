@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+samples/hermes-home/*.db
+samples/hermes-home/*.db-*
+samples/hermes-home/plugin-data/chat-to-action-tracker/refusals.json
+samples/hermes-home/plugin-data/chat-to-action-tracker/hermes-updates.json
+samples/board.json
+RELEASE-READY.md
+node_modules/
+.DS_Store
+*.db
+*.db-*
+CAT-REVIEW-2026-12-17.md

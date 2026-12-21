@@ -1,0 +1,27 @@
+{
+  "holds": {
+    "p_3c4d5e6f": {
+      "waiting_on": "outside party",
+      "waiting_for": "the library",
+      "why": "The library may lend a scanner next month."
+    }
+  },
+  "jobs": {
+    "t_a0000004": {
+      "what": "Writing a one-page welcome pack for new volunteers.",
+      "testing": "A volunteer reads it and tells us what is unclear."
+    },
+    "t_a0000005": {
+      "what": "Waiting in line: 40 sign-in sheets for the first Saturday.",
+      "testing": "Check the count against the hall's 40 seats."
+    },
+    "t_b0000004": {
+      "what": "Cutting the 12 roof panels to length.",
+      "testing": "Each panel is measured twice before the cut."
+    },
+    "t_b0000005": {
+      "what": "Checking that both doors close without catching.",
+      "testing": "A second pair of eyes tries each door three times."
+    }
+  }
+}
