@@ -3,6 +3,6 @@
   "label": "Chat-to-Action Tracker (CAT)",
   "description": "A board of your Hermes projects and Kanban, opened from the sidebar",
   "icon": "Rocket",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "api": "plugin_api.py"
 }

@@ -904,6 +904,21 @@ class Sweep(tc.Base):
         self.assertEqual(self.cron._jobs(), [])
         self.assertEqual(self._script().read_bytes(), data)
 
+    def test_switch_on_but_job_removed_does_not_claim_a_job_is_scheduled(self):
+        self._fresh_off()
+        self.cat.command('nightly on m p')
+        self.assertEqual(len(self.cron._jobs()), 1)
+        data = self._plant_foreign()
+        self.cron._save([])                                   # the job was removed behind CAT's back; the saved switch is still on
+        self.assertTrue(cfg.load(self.home)['nightly_sweep'])
+        out = self.cat.command('nightly on m p')
+        self.assertNotIn('still scheduled', out)
+        self.assertIn('nothing is scheduled', out)
+        self.assertIn("isn't CAT's", out)
+        self.assertIn('/cat nightly off', out)
+        self.assertEqual(self.cron._jobs(), [])
+        self.assertEqual(self._script().read_bytes(), data)
+
     def test_the_disclosure_names_the_model_and_any_fallbacks_from_the_config(self):
         (self.home / 'config.yaml').write_text('model:\n  default: big-model\n  provider: bigco\nfallback_providers:\n  - provider: backup-co\n    model: backup-model\n')
         self.assertEqual(sweep.main_model(self.home), ('big-model', 'bigco'))

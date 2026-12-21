@@ -1,6 +1,6 @@
 manifest_version: 2
 name: chat-to-action-tracker
-version: "0.3.0"
+version: "0.3.1"
 description: >-
   Chat-to-Action Tracker (CAT): Catch what matters in chat. Follow it to done. Type /cat catch in a Hermes chat and CAT shows the
   ideas, decisions and promises in it, each with the exact words it came from; you choose what to save or track, and nothing is

@@ -532,10 +532,14 @@ FOREIGN_MSG = (f"A file named {SCRIPT_NAME} already exists in your Hermes script
 
 def _foreign_msg(home):
     """State-honest refusal: if CAT's nightly job or switch is already on, say so instead of 'stays off'."""
-    job, _ = our_job(home)
-    if job is not None or cfg.load(home).get('nightly_sweep'):
-        return (f"A file named {SCRIPT_NAME} in your Hermes scripts folder isn't CAT's, so CAT left it alone and changed nothing. "
-                "Your existing nightly job is still scheduled; type /cat nightly off to stop it.")
+    job, readable = our_job(home)
+    lead = f"A file named {SCRIPT_NAME} in your Hermes scripts folder isn't CAT's, so CAT left it alone and changed nothing. "
+    if job is not None:
+        return lead + "Your existing nightly job is still scheduled; type /cat nightly off to stop it."
+    if cfg.load(home).get('nightly_sweep'):
+        if not readable:
+            return lead + "Your nightly switch is saved as on, but Hermes's job list could not be read, so I cannot say whether a job is scheduled; type /cat nightly off to clear the switch."
+        return lead + "Your nightly switch is saved as on, but Hermes has no CAT nightly job, so nothing is scheduled; type /cat nightly off to clear the switch."
     return FOREIGN_MSG
 
 
