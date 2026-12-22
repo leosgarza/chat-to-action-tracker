@@ -45,7 +45,7 @@ class HermesCli:
         exe = shutil.which('hermes')
         if not exe:
             return 127, '', 'the hermes command was not found'
-        env = dict(os.environ, HERMES_HOME=str(paths.hermes_home(self.home)))
+        env = dict(os.environ, HERMES_HOME=str(paths.cat_data_home(self.home)))
         try:
             p = subprocess.run([exe, *args], capture_output=True, text=True, timeout=self.timeout, env=env)
         except (OSError, subprocess.SubprocessError) as e:

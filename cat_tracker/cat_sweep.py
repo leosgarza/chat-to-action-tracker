@@ -168,7 +168,7 @@ def prepare(home=None, now=None, max_chats=MAX_CHATS, run_chars=RUN_CHARS, sessi
         if not s['nightly_sweep']:
             return finish('off')
         try:
-            with closing(ro(paths.hermes_home(home) / 'state.db')) as db:
+            with closing(ro(paths.state_db(home))) as db:
                 skip_sessions = _unattended_sessions(db)
                 window = now - WINDOW_HOURS * 3600
                 backlog = data.setdefault('backlog', {})
@@ -278,7 +278,7 @@ def ingest(batch_id, items, home=None, now=None):
         waiting = {i['key'] for i in store.pending(home, now)}
         new, hidden = [], 0
         try:
-            with closing(ro(paths.hermes_home(home) / 'state.db')) as db:
+            with closing(ro(paths.state_db(home))) as db:
                 for ref, chat in by_ref.items():
                     if not grouped[ref]:
                         continue
@@ -329,7 +329,7 @@ def _projects(home):
 
 def jobs(home=None):
     """The cron jobs file of this Hermes home, read only: [] when there is none, None when it cannot be read."""
-    p = paths.hermes_home(home) / 'cron' / 'jobs.json'
+    p = paths.cat_data_home(home) / 'cron' / 'jobs.json'
     if not p.exists():
         return []
     try:
@@ -445,7 +445,7 @@ def _plain_config(text):
 
 def _config(home=None):
     try:
-        text = (paths.hermes_home(home) / 'config.yaml').read_text(encoding='utf-8')
+        text = (paths.cat_data_home(home) / 'config.yaml').read_text(encoding='utf-8')
     except (OSError, UnicodeError):
         return None
     try:
@@ -509,7 +509,7 @@ sys.exit(cat_sweep.prepare_cli({home!r}))
 
 
 def _script_path(home):
-    return paths.hermes_home(home) / 'scripts' / SCRIPT_NAME
+    return paths.cat_data_home(home) / 'scripts' / SCRIPT_NAME
 
 
 def _is_ours(p):
@@ -554,7 +554,7 @@ def _install_script(home, plugin_root):
     fd, tmp = tempfile.mkstemp(dir=str(p.parent), prefix='.cat_sweep_prepare.', suffix='.tmp')     # exclusive create: never an existing file
     try:
         with os.fdopen(fd, 'w', encoding='utf-8') as f:
-            f.write(SCRIPT_BODY.format(root=str(plugin_root), home=str(paths.hermes_home(home))))
+            f.write(SCRIPT_BODY.format(root=str(plugin_root), home=str(paths.cat_data_home(home))))
         os.chmod(tmp, 0o644)
         os.replace(tmp, p)
     except BaseException:

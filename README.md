@@ -142,6 +142,8 @@ Each way has its own switch. **By hand** is on from the start; **Live** and **Ni
 
 **Nightly sweep in detail.** Turning it on creates one Hermes scheduled job (`hermes cron create`) pinned to the model you chose; turning it off removes it. Before each run, a small script reads the new text and tells Hermes to skip the run if there is none. Otherwise the model files **possible catches**, every quote checked word for word. Nothing is written to your Kanban, projects or notes. In the morning you press Keep or Skip on each one. The strip says honestly when the sweep last ran and what it did.
 
+**A nightly job gets the tools your profile gives scheduled jobs.** CAT adds the sweep as an ordinary Hermes scheduled job, so it can use every tool your profile allows scheduled jobs to use — CAT does not narrow that list. That is why the job needs `cat_catch`; a profile that does not allow it starts the night but files nothing. If you would rather a background job have less reach than your chats do, limit the tools your profile allows scheduled jobs to use (keep `cat_catch` on if you use Nightly).
+
 ## Who it's for, and who it's not
 
 **For** people who think through work in an AI chat and then lose the thread: a quality lead settling a decision, an analyst who promised a brief, a manager waiting on a revision. It helps you tell apart *we discussed it*, *I committed to it* and *here is what was delivered*. You do not need to write code.

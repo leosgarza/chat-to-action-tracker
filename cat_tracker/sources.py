@@ -44,7 +44,7 @@ class SourceContext:
 
 
 def make_context(config=None, hermes_home=None, kanban_path=None, projects_path=None, now=0):
-    home = paths.hermes_home(hermes_home)
+    home = paths.cat_data_home(hermes_home)
     return SourceContext(hermes_home=home,
                          kanban_path=Path(kanban_path) if kanban_path else paths.kanban_db(home),
                          projects_path=Path(projects_path) if projects_path else paths.projects_db(home),

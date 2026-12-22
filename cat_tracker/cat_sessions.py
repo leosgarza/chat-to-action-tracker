@@ -39,7 +39,7 @@ def recent_passage(session_id, home=None, max_chars=MAX_CHARS, max_messages=MAX_
     """[(role, text)] for the newest user/assistant messages of one chat, oldest first, capped in size."""
     if not session_id or not isinstance(session_id, str):
         raise NoChat("I can't tell which chat to read. Paste the passage after the command instead.")
-    db_path = paths.hermes_home(home) / 'state.db'
+    db_path = paths.state_db(home)
     try:
         with closing(ro(db_path)) as db:
             rows = db.execute("SELECT role, content FROM messages WHERE session_id=? AND role IN ('user','assistant') "

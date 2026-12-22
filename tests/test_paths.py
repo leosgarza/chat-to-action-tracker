@@ -1,0 +1,200 @@
+"""Which home CAT resolves for its own data: the active profile inside Hermes,
+the environment outside it — and what the board's drawing-tool lookup does.
+
+The bug this covers: on a multi-profile gateway $HERMES_HOME always points at
+the gateway's own profile, so CAT read one profile's saved quotes and chat
+list under another profile, and confirmed jobs could land in the wrong
+profile. CAT's own data (saved quotes/state, confirmed jobs, Kanban,
+Projects, plugin data) must resolve to the ACTIVE profile. The board's
+GenUI-plugin lookup must not move: it keeps using the shared hermes_home().
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from cat_tracker import paths, sources  # noqa: E402
+
+
+class ProfileAwareCatDataTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR') or None)
+        self.addCleanup(self._tmp.cleanup)
+        self._saved_module = sys.modules.pop('hermes_constants', None)
+        self._saved_path = sys.path[:]
+        self._saved_env = {k: os.environ.get(k) for k in ('HERMES_HOME', 'HOME', 'HERMES_GENUI_PLUGIN')}
+        self.addCleanup(self._restore)
+        base = Path(self._tmp.name)
+        self.gateway = base / 'gateway-profile'
+        self.active = base / 'active-profile'
+        self.explicit = base / 'explicit-home'
+        for d in (self.gateway, self.active, self.explicit):
+            d.mkdir()
+
+    def _restore(self):
+        sys.path[:] = self._saved_path
+        if self._saved_module is None:
+            sys.modules.pop('hermes_constants', None)
+        else:
+            sys.modules['hermes_constants'] = self._saved_module
+        for k, v in self._saved_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def _host_api(self, active_home):
+        """Make `import hermes_constants` work the way it does inside Hermes."""
+        host = Path(self._tmp.name) / 'host-api'
+        host.mkdir(exist_ok=True)
+        (host / 'hermes_constants.py').write_text(
+            'def get_hermes_home():\n    return %r\n' % str(active_home), encoding='utf-8')
+        sys.path.insert(0, str(host))
+        sys.modules.pop('hermes_constants', None)
+
+    def _outside_hermes(self):
+        """Remove the host API so only the environment decides, as outside Hermes."""
+        sys.path[:] = self._saved_path
+        sys.modules['hermes_constants'] = None
+
+    def test_cat_data_resolves_to_active_profile(self):
+        """HERMES_HOME = gateway profile, a different profile active: CAT's data
+        follows the active profile (Teknium's multi-profile test)."""
+        self._host_api(self.active)
+        os.environ['HERMES_HOME'] = str(self.gateway)
+        self.assertEqual(paths.cat_data_home(), self.active)
+        self.assertEqual(paths.state_db(), self.active / 'state.db')
+        self.assertEqual(paths.projects_db(), self.active / 'projects.db')
+        self.assertEqual(paths.kanban_db(), self.active / 'kanban.db')
+        self.assertEqual(paths.state_dir(),
+                         self.active / 'plugin-data' / 'chat-to-action-tracker')
+
+    def test_sources_context_resolves_to_active_profile(self):
+        self._host_api(self.active)
+        os.environ['HERMES_HOME'] = str(self.gateway)
+        ctx = sources.make_context()
+        self.assertEqual(ctx.hermes_home, self.active)
+        self.assertEqual(ctx.kanban_path, self.active / 'kanban.db')
+        self.assertEqual(ctx.projects_path, self.active / 'projects.db')
+        self.assertEqual(ctx.state_dir,
+                         self.active / 'plugin-data' / 'chat-to-action-tracker')
+
+    def test_hermes_home_itself_is_unchanged_base_behavior(self):
+        """hermes_home() is the shared folder the board uses: with HERMES_HOME
+        set it still returns that folder, active profile or not."""
+        self._host_api(self.active)
+        os.environ['HERMES_HOME'] = str(self.gateway)
+        self.assertEqual(paths.hermes_home(), self.gateway)
+        self.assertEqual(paths.hermes_home(self.explicit), self.explicit)
+
+    def test_explicit_home_wins_for_cat_data(self):
+        self._host_api(self.active)
+        os.environ['HERMES_HOME'] = str(self.gateway)
+        self.assertEqual(paths.cat_data_home(self.explicit), self.explicit)
+        self.assertEqual(paths.kanban_db(self.explicit), self.explicit / 'kanban.db')
+        self.assertEqual(paths.state_db(self.explicit), self.explicit / 'state.db')
+        self.assertEqual(paths.projects_db(self.explicit), self.explicit / 'projects.db')
+        self.assertEqual(paths.state_dir(self.explicit),
+                         self.explicit / 'plugin-data' / 'chat-to-action-tracker')
+
+    def test_outside_hermes_falls_back_to_hermes_home_env(self):
+        self._outside_hermes()
+        os.environ['HERMES_HOME'] = str(self.gateway)
+        self.assertEqual(paths.cat_data_home(), self.gateway)
+        self.assertEqual(paths.state_db(), self.gateway / 'state.db')
+        self.assertEqual(paths.kanban_db(), self.gateway / 'kanban.db')
+
+    def test_outside_hermes_defaults_to_dot_hermes(self):
+        self._outside_hermes()
+        os.environ.pop('HERMES_HOME', None)
+        os.environ['HOME'] = str(Path(self._tmp.name) / 'fake-home')
+        self.assertEqual(paths.cat_data_home(), Path(self._tmp.name) / 'fake-home' / '.hermes')
+
+    def test_cat_cli_home_env_points_at_active_profile(self):
+        """Confirmed jobs run `hermes` with HERMES_HOME set from the data home:
+        inside Hermes that must be the active profile, not the gateway's."""
+        import shutil
+        from unittest import mock
+        from cat_tracker import cat_actions
+        self._host_api(self.active)
+        os.environ['HERMES_HOME'] = str(self.gateway)
+        captured = {}
+
+        def fake_run(argv, **kw):
+            captured['env'] = kw.get('env') or {}
+            return mock.Mock(returncode=0, stdout='', stderr='')
+
+        with mock.patch.object(shutil, 'which', return_value='/fake/hermes'), \
+             mock.patch.object(subprocess, 'run', fake_run):
+            cat_actions.HermesCli().run(['kanban', 'create', 'x'])
+        self.assertEqual(captured['env'].get('HERMES_HOME'), str(self.active))
+
+
+class BoardGenuiRootUnchangedTest(unittest.TestCase):
+    """The board's drawing-tool lookup is byte-identical to base 3528b9cf:
+    living_board.py / build_front_door.py are unchanged, and the GenUI root
+    they resolve still comes from hermes_home() / $HERMES_GENUI_PLUGIN."""
+
+    BASE = '3528b9cf33dd4e0059e4ed5fd22aa34e8a392953'
+
+    def test_board_files_match_base(self):
+        r = subprocess.run(['git', 'diff', self.BASE, '--',
+                            'cat_tracker/living_board.py', 'cat_tracker/build_front_door.py'],
+                           cwd=str(ROOT), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, '', 'board files differ from base:\n' + r.stdout)
+
+    def test_board_files_match_base_blob_hashes(self):
+        """Committed-tree form of the same proof (works after the commit too):
+        each board file's blob equals the base blob."""
+        for rel in ('cat_tracker/living_board.py', 'cat_tracker/build_front_door.py'):
+            base_blob = subprocess.run(['git', 'rev-parse', f'{self.BASE}:{rel}'],
+                                       cwd=str(ROOT), capture_output=True, text=True, check=True).stdout.strip()
+            head_blob = subprocess.run(['git', 'rev-parse', f'HEAD:{rel}'],
+                                       cwd=str(ROOT), capture_output=True, text=True, check=True).stdout.strip()
+            self.assertEqual(head_blob, base_blob, rel)
+
+    def test_genui_root_resolution_matches_base(self):
+        """With HERMES_HOME at the gateway profile and no explicit GenUI root,
+        the capability probe reads <gateway>/plugins/hermes-genui — the base
+        behavior — even though CAT data resolves to the active profile."""
+        from cat_tracker import living_board
+        with tempfile.TemporaryDirectory() as tmp:
+            gateway = Path(tmp) / 'gateway'
+            genui = gateway / 'plugins' / 'hermes-genui'
+            genui.mkdir(parents=True)
+            (genui / 'capabilities.json').write_text(
+                '{"action_project_tie": true, "action_session_open": true}', encoding='utf-8')
+            saved = {k: os.environ.get(k) for k in ('HERMES_HOME', 'HERMES_GENUI_PLUGIN')}
+            saved_module = sys.modules.get('hermes_constants')
+            try:
+                os.environ['HERMES_HOME'] = str(gateway)
+                os.environ.pop('HERMES_GENUI_PLUGIN', None)
+                # Host API absent here: hermes_home() is $HERMES_HOME, as in base.
+                sys.modules['hermes_constants'] = None
+                self.assertTrue(living_board.renderer_honours_ties())
+                self.assertTrue(living_board.renderer_honours_session_open())
+                # An explicit root still wins, exactly as in base.
+                other = Path(tmp) / 'other-genui'
+                other.mkdir()
+                (other / 'capabilities.json').write_text('{}', encoding='utf-8')
+                self.assertFalse(living_board.renderer_honours_ties(str(other)))
+            finally:
+                for k, v in saved.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+                if saved_module is None:
+                    sys.modules.pop('hermes_constants', None)
+                else:
+                    sys.modules['hermes_constants'] = saved_module
+
+
+if __name__ == '__main__':
+    unittest.main()
