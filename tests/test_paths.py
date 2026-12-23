@@ -8,6 +8,7 @@ profile. CAT's own data (saved quotes/state, confirmed jobs, Kanban,
 Projects, plugin data) must resolve to the ACTIVE profile. The board's
 GenUI-plugin lookup must not move: it keeps using the shared hermes_home().
 """
+import hashlib
 import os
 import subprocess
 import sys
@@ -115,6 +116,46 @@ class ProfileAwareCatDataTest(unittest.TestCase):
         os.environ['HOME'] = str(Path(self._tmp.name) / 'fake-home')
         self.assertEqual(paths.cat_data_home(), Path(self._tmp.name) / 'fake-home' / '.hermes')
 
+    def _host_api_source(self, source):
+        """Put a hermes_constants module with this exact source on the path,
+        not yet imported, the way a present-but-unhealthy host API would sit."""
+        host = Path(self._tmp.name) / 'host-api-broken'
+        host.mkdir(exist_ok=True)
+        (host / 'hermes_constants.py').write_text(source, encoding='utf-8')
+        sys.path.insert(0, str(host))
+        sys.modules.pop('hermes_constants', None)
+
+    def test_present_host_missing_symbol_propagates(self):
+        """A present host API without get_hermes_home must raise, never fall
+        back to the gateway profile."""
+        self._host_api_source('# no get_hermes_home here\n')
+        os.environ['HERMES_HOME'] = str(self.gateway)
+        with self.assertRaises(ImportError):
+            paths.cat_data_home()
+        with self.assertRaises(ImportError):
+            paths.state_db()
+
+    def test_present_host_raising_on_import_propagates(self):
+        self._host_api_source("raise RuntimeError('host init failed')\n")
+        os.environ['HERMES_HOME'] = str(self.gateway)
+        with self.assertRaises(RuntimeError):
+            paths.cat_data_home()
+
+    def test_present_host_missing_nested_dependency_propagates(self):
+        self._host_api_source("import no_such_nested_dependency_xyz\n")
+        os.environ['HERMES_HOME'] = str(self.gateway)
+        with self.assertRaises(ModuleNotFoundError):
+            paths.cat_data_home()
+
+    def test_present_host_raising_when_called_propagates(self):
+        self._host_api_source(
+            "def get_hermes_home():\n    raise RuntimeError('profile lookup failed')\n")
+        os.environ['HERMES_HOME'] = str(self.gateway)
+        with self.assertRaises(RuntimeError):
+            paths.cat_data_home()
+        with self.assertRaises(RuntimeError):
+            paths.state_db()
+
     def test_cat_cli_home_env_points_at_active_profile(self):
         """Confirmed jobs run `hermes` with HERMES_HOME set from the data home:
         inside Hermes that must be the active profile, not the gateway's."""
@@ -141,22 +182,40 @@ class BoardGenuiRootUnchangedTest(unittest.TestCase):
     they resolve still comes from hermes_home() / $HERMES_GENUI_PLUGIN."""
 
     BASE = '3528b9cf33dd4e0059e4ed5fd22aa34e8a392953'
+    # SHA-256 of each board file at base 3528b9cf. These pin the base identity
+    # with no repository needed, so the proof also runs from a source archive.
+    BASE_SHA256 = {
+        'cat_tracker/living_board.py':
+            'bfb479e1924fbf56c902281ac7eb9de7eb05a0977e899fdc588892e8eed9a98c',
+        'cat_tracker/build_front_door.py':
+            '00adb2f4135bd7df416e5ad38cd2395766eb9ba7bbf0ea18320b5bdd6db12bc5',
+    }
+
+    def _git(self, *args):
+        """Run git in this repo; None when the base history is unavailable
+        (source archive without .git, or git not installed)."""
+        try:
+            r = subprocess.run(['git', *args], cwd=str(ROOT),
+                               capture_output=True, text=True)
+        except OSError:
+            return None
+        return r if r.returncode == 0 else None
 
     def test_board_files_match_base(self):
-        r = subprocess.run(['git', 'diff', self.BASE, '--',
-                            'cat_tracker/living_board.py', 'cat_tracker/build_front_door.py'],
-                           cwd=str(ROOT), capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout, '', 'board files differ from base:\n' + r.stdout)
+        for rel, expected in self.BASE_SHA256.items():
+            actual = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
+            self.assertEqual(actual, expected, rel)
 
     def test_board_files_match_base_blob_hashes(self):
-        """Committed-tree form of the same proof (works after the commit too):
-        each board file's blob equals the base blob."""
+        """The embedded hashes above are also checked against git when the
+        history is present; in a source archive this proof skips cleanly."""
+        if self._git('rev-parse', '--verify', f'{self.BASE}^{{commit}}') is None:
+            self.skipTest('git history for base 3528b9cf unavailable '
+                          '(source archive without .git); embedded SHA-256 '
+                          'proof in test_board_files_match_base still applies')
         for rel in ('cat_tracker/living_board.py', 'cat_tracker/build_front_door.py'):
-            base_blob = subprocess.run(['git', 'rev-parse', f'{self.BASE}:{rel}'],
-                                       cwd=str(ROOT), capture_output=True, text=True, check=True).stdout.strip()
-            head_blob = subprocess.run(['git', 'rev-parse', f'HEAD:{rel}'],
-                                       cwd=str(ROOT), capture_output=True, text=True, check=True).stdout.strip()
+            base_blob = self._git('rev-parse', f'{self.BASE}:{rel}').stdout.strip()
+            head_blob = self._git('rev-parse', f'HEAD:{rel}').stdout.strip()
             self.assertEqual(head_blob, base_blob, rel)
 
     def test_genui_root_resolution_matches_base(self):

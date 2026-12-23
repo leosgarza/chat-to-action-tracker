@@ -15,6 +15,7 @@ Two homes, kept apart on purpose:
 
 An explicit ``home`` argument always wins in both.
 """
+import importlib.util
 import os
 from pathlib import Path
 
@@ -36,11 +37,14 @@ def cat_data_home(override=None):
     host's profile-aware answer inside Hermes, else ``hermes_home()``."""
     if override:
         return Path(override).expanduser()
-    try:
-        from hermes_constants import get_hermes_home     # inside Hermes: profile-aware
-        return Path(get_hermes_home())
-    except Exception:  # noqa: BLE001 - outside Hermes (tests, tools): the environment decides
+    # Fall back to hermes_home() ONLY when the host module is genuinely absent
+    # (outside Hermes). find_spec checks presence without executing the module;
+    # if it is present, any failure importing or calling it propagates — a
+    # silent gateway fallback would read/write the wrong profile's data.
+    if importlib.util.find_spec('hermes_constants') is None:
         return hermes_home()
+    from hermes_constants import get_hermes_home     # inside Hermes: profile-aware
+    return Path(get_hermes_home())
 
 
 def kanban_db(home=None):
