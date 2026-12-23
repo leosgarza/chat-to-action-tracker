@@ -291,9 +291,9 @@ def apply_choice(choice, item, *, project_query=None, name=None, worker=None, ho
     if choice not in CHOICES:
         return _fail('That choice is not one of: Save idea, Record decision, Track to-do, Start project, Add to project, Skip.')
     if choice == 'skip':
-        store.remember_skip(item['hash'], home)
+        store.remember_skip(item['hash'], home, code=item.get('code'), title=item.get('title'), kind=item.get('kind'))
         store.drop_pending(item['key'], home)
-        return _done('Skipped. It will not be offered again.')
+        return _done('Skipped. It will not be offered again. Type /cat unskip to see skipped items and bring one back, if you skipped it by mistake.')
     if worker is not None and not WORKER_OK.match(worker):
         return _fail('That worker name is not valid, so nothing was started or saved.')
     project, projects, problem = _target(choice, item, project_query, home)

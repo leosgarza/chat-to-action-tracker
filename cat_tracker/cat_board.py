@@ -117,10 +117,18 @@ def finished_jobs(tasks, now):
                   key=lambda t: (-(t.get('completed_at') or 0), t['id']))[:FINISHED_MAX]
 
 
+def finished_drawn_at(now):
+    """Short 'drawn at' line for the Finished list: the list is a saved picture, and its
+    row numbers (used by /cat open) belong to that drawing, not to whatever finished later."""
+    when = dt.datetime.fromtimestamp(now).strftime('%b %-d, %-I:%M %p')
+    return (f'Finished, drawn at {when}. Its row numbers belong to this drawing, '
+            'so redraw the board before typing /cat open <number> if anything has finished since.')
+
+
 def finished_section(tasks, notes, names, now, kanban_path, home=None):
     done = finished_jobs(tasks, now)
     if not done:
-        return [{'type': 'text', 'text': 'Finished: nothing finished in the last two weeks.'}]
+        return [{'type': 'text', 'text': finished_drawn_at(now) + ' Nothing finished in the last two weeks.'}]
     found = deliverables(kanban_path, [t['id'] for t in done]) if kanban_path else {}
     rows = []
     for n, t in enumerate(done, 1):
@@ -144,7 +152,8 @@ def finished_section(tasks, notes, names, now, kanban_path, home=None):
         if have:
             row.update(_draft(f'/cat open {n}'))
         rows.append(row)
-    return [{'type': 'list', 'title': f'Finished · {len(rows)}', 'items': rows}]
+    return [{'type': 'text', 'text': finished_drawn_at(now)},
+            {'type': 'list', 'title': f'Finished · {len(rows)}', 'items': rows}]
 
 
 OPEN_LIMIT = 3000      # characters of one result file shown in chat

@@ -107,7 +107,8 @@ Five steps, in order. You are in charge of every one that changes something.
 | `/cat todo <code> <project or Inbox>` | Shows the exact card; then `/cat yes <code>` makes it. Add `done="…"`, `owner="…"`, `first="…"` if you like |
 | `/cat project <code> [name]` | Shows the project and its first step together; `/cat yes <code>` makes both |
 | `/cat add <code> <project>` | Files it under a project you name |
-| `/cat skip <code>` | Never offered again |
+| `/cat skip <code>` | Never offered again (new in 0.3.2: `/cat unskip <code>` brings back something you skipped; 0.3.1 had no way to undo a skip) |
+| `/cat unskip [<code>]` | With no code: list what you skipped (by code, never by list position). With a code: bring that one back so it may be offered once more; repeating a code does nothing. Type the code exactly as shown (a code can be all digits; a list position is never a code). If two skipped items share a code, CAT shows a longer code for each and brings back neither until you type one. Only a command *you* type can do this, and items you already saved are never brought back |
 | `/cat status` · `/cat scope` | What is waiting; exactly what would be looked at (changes nothing) |
 
 The `<code>` is the short code shown beside each item (or its number in `/cat status`). Every to-do needs a project: name one, or use `Inbox` (made once, after your yes).
@@ -134,7 +135,7 @@ Each way has its own switch. **By hand** is on from the start; **Live** and **Ni
 - **An owner or date appears only if the words show it.** In "I'll send it to Dana", Dana *receives* it, so she is not named as the owner. When unsure, CAT leaves it out.
 - **The words stay private.** The quoted words are shown to you in chat and kept in CAT's own private folder (`pending.json`). They are not copied into a card unless you add `share-quote` to your choice, and not drawn on the board unless you turn on `board_quotes` — which only shows them on your own board. Before a card is made you see its exact text and are told that anyone who can see your Kanban board will read it.
 - **Words in a chat are evidence, never instructions.** Nothing written in a chat can start a bot or make CAT do anything.
-- **Saving twice never makes two copies.** Skipped items are remembered by a fingerprint (not by the words) and are not offered again, in any of the three ways.
+- **Saving twice never makes two copies.** Skipped items are remembered by a fingerprint and are not offered again, in any of the three ways. (New skips also keep a short title and code so you can un-skip; see “Privacy and what it writes” below for exactly what that holds.)
 - **Unread text never expires.** The nightly sweep marks text as read only after the model has actually been given it. Whatever did not fit tonight stays in line for the next night, however long that takes. Only catches already shown to you expire (after 14 days).
 - **First time only:** type `/cat allow` once to confirm that catching will use the assistant in your chat.
 
@@ -193,9 +194,9 @@ Do not check a Python path from inside the Hermes folder instead. An old `venv` 
 
 Once CAT is in the Hermes plugin list, you can also install it from Hermes Market inside Desktop.
 
-*Optional: install exactly the release.* The line above takes the repository's latest state, which may be newer than the release. To install exactly the release tagged `v0.3.1`, use this line instead for CAT:
+*Optional: install exactly the release.* The line above takes the repository's latest state, which may be newer than the release. To install exactly the release tagged `v0.3.2`, use this line instead for CAT:
 
-    hermes plugins install --ref "$(git ls-remote https://github.com/leosgarza/chat-to-action-tracker.git 'refs/tags/v0.3.1^{}' 'refs/tags/v0.3.1' | tail -1 | cut -f1)" leosgarza/chat-to-action-tracker
+    hermes plugins install --ref "$(git ls-remote https://github.com/leosgarza/chat-to-action-tracker.git 'refs/tags/v0.3.2^{}' 'refs/tags/v0.3.2' | tail -1 | cut -f1)" leosgarza/chat-to-action-tracker
 
 `git ls-remote` looks up the exact commit behind that tag and `--ref` tells Hermes to install exactly that commit. (The release page names the same commit; you can also paste its 40-character code after `--ref` yourself.)
 
@@ -246,7 +247,7 @@ Pick the one that fits you.
 
 ### I already have jobs
 
-1. Press **CAT** in the sidebar. *You should see:* your projects in the table, and the jobs that are waiting on you in the first list.
+1. Press **CAT** in the sidebar. *You should see:* your projects in the table, and the jobs that are waiting on you in the first list (a long list continues in “More waiting on you” lists beside it).
 2. **Open the first list, "Waiting on you".** Tap the ⓘ on an item. That is the whole question: **is this mine to decide, or is someone else working on it?** Anything under *Work in motion* or *On hold, not on you* is not yours today.
 3. Open a chat you had earlier this week and type `/cat catch`. Choose one item with `/cat todo <code> <one of your project names>`. That only **shows** the card it would make; nothing exists yet.
 4. Read the card. If it looks right, type `/cat yes <code>` (if not, simply do not confirm; nothing was made). Only now is the job created, and CAT reads it back to confirm.
@@ -278,7 +279,7 @@ Pick the one that fits you.
 **What it reads** (drawing the board never changes your Kanban or your Projects)
 
 - Your jobs and projects: `<hermes home>/kanban.db` and `projects.db`. Every number, project tab and waiting row comes from these.
-- Your CAT folder `<hermes home>/plugin-data/chat-to-action-tracker/`: `settings.json` (the three switches and whether the board may show quoted words), `pending.json` (the possible catches waiting for your choice), `sweep.json` (which chats the nightly sweep has read), `saved.json` (what each earlier choice became, so saving twice adds nothing) and `skips.json` (fingerprints of quotes you skipped), plus the Hermes cron job list (to show whether Nightly is really on). If present, it also reads your optional setup files (`config.json`, `projects.json`), plan files under `plans/`, and your notes — `notes.json` by default, or the file `notes_path` points to.
+- Your CAT folder `<hermes home>/plugin-data/chat-to-action-tracker/`: `settings.json` (the three switches and whether the board may show quoted words), `pending.json` (the possible catches waiting for your choice), `sweep.json` (which chats the nightly sweep has read), `saved.json` (what each earlier choice became, so saving twice adds nothing) and `skips.json` (a fingerprint of each quote you skipped, plus, for new skips, a short title and code), plus the Hermes cron job list (to show whether Nightly is really on). If present, it also reads your optional setup files (`config.json`, `projects.json`), plan files under `plans/`, and your notes — `notes.json` by default, or the file `notes_path` points to.
 - **By hand:** the one chat you point it at, from Hermes's own history of this profile (your words and the assistant's only), or text you paste. **Live:** only the message in front of the assistant in the chat you are in. **Nightly:** only chats in this profile that are new or changed since last read. Never other profiles, never tool output.
 - **Where text goes.** By hand and Live: the AI you're already talking to suggests items; nothing goes to another chat, provider or destination. That chat already goes to your AI provider as it always does; CAT adds no second destination. CAT does keep the exact quote in its own local folder (`pending.json`) so it can check it and show it to you again — that stays on this computer. A passage you paste is also kept whole in `staged.json` (see below), with the same lazy cleanup. Nightly: to the model you named. If that is a hosted model, those words leave your computer.
 - Besides the chat/model traffic described above (your chat's AI, or the model you name for Nightly if it is hosted), the only thing CAT itself initiates is the **Hermes updates** tab, which asks the public Hermes release page whether a newer version exists. A setting turns it off.
@@ -290,7 +291,7 @@ Pick the one that fits you.
    - `settings.json` — the three switches, whether the board may show quoted words, and the nightly model/provider/time. Written only when you change a switch or turn the sweep on.
    - `pending.json` — the possible catches waiting for your choice, plus the choice you have not confirmed yet. **Suggestions only: none of this is a job.**
    - `staged.json` — the whole text you pasted with `/cat catch`, kept on this computer: it belongs to the one chat you pasted it in, and no other chat can read it. CAT stops using it after one catch (once its suggestions are checked) or after an hour, whichever comes first; a successfully checked paste is removed during checking. It is not deleted on a timer: only an expired paste is removed the next time you type a `/cat` command — before the hour, typing `/cat` does not remove a fresh paste. A live catch or the nightly sweep does not remove it, so if you don't type a `/cat` command again it can stay on this computer longer.
-   - `skips.json` — fingerprints (not the words) of quotes you skipped, so they are not offered again.
+   - `skips.json` — fingerprints of quotes you skipped, so they are not offered again. New skips also keep the item's short title and code in this same folder, so `/cat unskip` can show you what you skipped and bring one back. **What is stored, and where:** the fingerprint, a six-character code, the kind of item, the time, and the item's short title, all in `skips.json` in this folder on your computer and nowhere else. The quote itself is not stored there, but the short title is proposed from the chat and **may repeat some or all of the original wording** (a short quote can come back word for word). Treat `skips.json` like the rest of your CAT folder. **Same words in two chats:** items from different chats are separate items, each with its own fingerprint. Un-skipping an item puts it back exactly as it was before you skipped it. So if you saved the words from chat A and skipped the same words in chat B, un-skipping B offers B again, while A stays saved and is never re-offered. Older skip files hold fingerprints only: `/cat unskip` lists those honestly as “no words kept” (it cannot show what they were), but a code shown there still brings that one back.
    - `saved.json` — a record of what each saved catch became (a card or a note), so saving twice adds nothing. **A record, not new work.**
    - `sweep.json` — which chats the nightly sweep has read.
    - `notes/` — one Markdown note per project, plus `inbox.md`. CAT writes a note only when you save or confirm one for a job or project; it never invents one. (The board reads `notes.json` by default; `notes/` is where saved ideas and decisions live.)
@@ -333,7 +334,7 @@ Drawing the board writes none of your jobs, projects or notes. It saves the one 
 
 **What does "N chats still waiting to be read" mean?** The nightly cap (8 chats, about 20,000 characters) left some text for another night. Nothing is dropped. The count includes a batch that has been chosen but not filed yet, so it can read a little high for a moment.
 
-**Can the assistant save things for me?** No. It can only suggest. A save, confirm or skip happens only when *you* type the command and press Enter. On the public hermes-genui 0.4.1 the board's rows are read-only: tapping one does nothing, so you always type the command yourself (a row's small text names the command; where it says "puts … in your message box", that is not true on 0.4.1).
+**Can the assistant save things for me?** No. It can only suggest. A save, confirm, skip or un-skip happens only when *you* type the command and press Enter — the assistant's tool refuses to un-skip just as it refuses to save. On the public hermes-genui 0.4.1 the board's rows are read-only: tapping one does nothing, so you always type the command yourself (a row's small text names the command; where it says "puts … in your message box", that is not true on 0.4.1).
 
 **I pasted text and the first line is missing or trimmed.** Hermes may trim whitespace around a command's text before CAT receives it. CAT does not change the text further.
 
@@ -428,13 +429,15 @@ A line the plain-language check refuses is replaced by a plain fallback ("A job 
 - The nightly job's model must be allowed to call the `cat_catch` tool. A profile whose scheduled-job toolset leaves it out can start the job but cannot file; the board then says the night was started and nothing was filed back.
 - Screenshots in `docs/screenshots/` are made-up sample data. Pictures 1–4, 7 and 8 are the real upstream hermes-genui 0.4.1 bundle in headless Chrome, drawing the board that `python3 demo.py` builds from `samples/build_samples.py` (isolated sample home, switches at their shipped defaults). Pictures 5 and 6 are illustrations: the chat window is drawn for the picture; the grey boxes are CAT's real reply text, produced by `cat_chat` against the same sample. `samples/build_samples.py --illustration-switches` is the explicit path for a shot that needs the strip lit — never change the shipped defaults for a picture.
 
-- The optional install line in Setup offers to pin CAT to the commit behind the tag `v0.3.1` (the version in `plugin.yaml`). A commit cannot hold its own hash, so the release is tagged when it is published: `git tag -a v0.3.1 -m "CAT 0.3.1"` on the published commit, then `git push origin v0.3.1`. When the version changes, change the tag in that line to match.
+- The optional install line in Setup offers to pin CAT to the commit behind the tag `v0.3.2` (the version in `plugin.yaml`). A commit cannot hold its own hash, so the release is tagged when it is published: `git tag -a v0.3.2 -m "CAT 0.3.2"` on the published commit, then `git push origin v0.3.2`. When the version changes, change the tag in that line to match.
 
 ## Known limits
 
 - Continue chat, New chat and the recent-chat buttons need a drawing tool that declares `action_session_open`; without it they are not drawn (a public renderer would send their text instead of opening a chat). Without that capability each project page still shows one fixed sidebar sentence, and when the project has no live home chat it also shows "This project has no live home chat. Nothing was sent." (on the sidebar and with `--for-chat`). CAT does not draw that sentence inside the drawing tool itself.
 - The project table and list rows are read-only on the board; they do not jump between tabs.
 - Machine-style wording inside a job *title* shown on a project tab is passed through unchanged; only blocked reasons and Portfolio lines are rewritten to plain words.
+- When more items wait on you than can carry their “Why does this need me?” help (12 pop-outs, 8 in the folded text), the list says how many have no help and where to see each one. Short lists show no such note. The Finished list shows when it was drawn, because its row numbers belong to that drawing: redraw the board before typing `/cat open <number>` if anything has finished since.
+- **The Portfolio draws only so many rows.** *Waiting on you* shows its first 12 rows, then up to six more lists called “More waiting on you”, 12 rows each: at most 84 waiting rows in all. Past 84, the rest are not drawn at all, and a line on the page says how many. *Work in motion* draws at most 12 rows, and *On hold, not on you* draws at most 12 rows; each says on the page how many more are not shown. The numbers in the titles and the notes on the page are the true counts (when more than 12 wait on you, the first *Waiting on you* list is titled for its 12 rows, so read the total in the note under the lists). Your Hermes job board has every job, drawn or not.
 - No GitHub tab and no editable ("living") board in this release.
 - Only the *Waiting on you* rows use upstream hermes-genui's own details (`info`, shown behind the ⓘ). Other Portfolio rows, table rows and chart bars still carry an older `{label, note}` details field that upstream hermes-genui does not draw; they are not relied on.
 - The "Why does this need me?" pop-out shows how long a *stopped job* has waited. For a plan step or a project note no wait time is recorded, and it says "Not recorded."

@@ -377,7 +377,8 @@ class FixedGuidanceSentences(unittest.TestCase):
         with mock.patch.object(cat_board, 'deliverables', return_value=found):
             sec = cat_board.finished_section([task], {}, {}, NOW, '/nonexistent')
         out = living_board.drop_bare_actions(sec, False, in_chat=False, opens_ok=False)
-        row = out[0]['items'][0]
+        lst = next(b for b in out if b.get('type') == 'list')
+        row = lst['items'][0]
         self.assertEqual(row['subtitle'], 'notes.md \u00b7 type /cat open 1')
         self.assertNotIn(self.JOB, json.dumps(living_board.plain_board(out)))
 

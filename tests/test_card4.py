@@ -87,7 +87,8 @@ class FinishedRowsAreFindable(unittest.TestCase):
 
     def rows(self, opens_ok):
         out = living_board.drop_bare_actions(self.section(), False, in_chat=False, opens_ok=opens_ok)
-        return {r['title']: r for r in out[0]['items']}
+        lst = next(b for b in out if b.get('type') == 'list')
+        return {r['title']: r for r in lst['items']}
 
     def test_renderer_can_open_the_row_shows_the_file_name_and_an_open_button(self):
         row = self.rows(True)[ROW_TITLE]
@@ -122,7 +123,8 @@ class FinishedRowsAreFindable(unittest.TestCase):
         (self.tmp / 'x').mkdir()
         kb = make_kanban(self.tmp / 'x', [('t_aaaa0001', 'Job', [('/srv/work/private/notes.md', str(self.result))])])
         sec = cat_board.finished_section(cat_board.task_rows(kb, NOW), {}, {}, NOW, kb)
-        self.assertEqual(sec[0]['items'][0]['subtitle'], 'notes.md')
+        lst = next(b for b in sec if b.get('type') == 'list')
+        self.assertEqual(lst['items'][0]['subtitle'], 'notes.md')
 
     def test_the_named_command_really_opens_the_result_by_row_number(self):
         cat = cat_chat.Cat(home=self.tmp)
@@ -137,7 +139,8 @@ class FinishedRowsAreFindable(unittest.TestCase):
             self.assertEqual(cat.command('open'), f'{cat_chat.MARK} Say which row of Finished, for example /cat open 1 (the newest). Nothing was opened.')
 
     def test_row_numbers_on_the_board_and_in_the_command_agree(self):
-        rows = [r for r in self.section()[0]['items'] if 'draft' in r]
+        lst = next(b for b in self.section() if b.get('type') == 'list')
+        rows = [r for r in lst['items'] if 'draft' in r]
         self.assertEqual([r['draft']['text'] for r in rows], ['/cat open 1'])
         self.assertEqual(result_paths(self.kanban, [JOB])[JOB][0][0], 'guides-print-run.txt')
 

@@ -4,7 +4,10 @@
                  removed when its suggestions are checked, or, once expired, the next time the owner types a /cat command
                  (before the hour, a /cat command does not remove a fresh paste; the chat's own text is never copied)
   pending.json   what was caught and is waiting for the owner's choice (nothing else is written before a choice)
-  skips.json     a fingerprint (hash) of every quote the owner skipped, so it is never offered again
+  skips.json     a fingerprint (hash) of every quote the owner skipped, so it is never offered again; new skips also keep
+                 the item's short title and code in CAT's own folder so /cat unskip can offer it back. The quote is not
+                 stored, but the short title may repeat some or all of its wording. (Older hash-only skips have no
+                 title to show and are listed honestly as such.)
   saved.json     what each saved catch became (its key, a card or a note), so repeating "save" never duplicates
   notes/         one Markdown note per project, plus inbox.md for catches with no project
   .cat.lock      held while one of the above is being changed
@@ -207,15 +210,115 @@ def drop_pending(key, home=None):
 
 # ---------------------------------------------------------------- skips and saved
 
+class SharedCode:
+    """find_skipped's answer when one typed code names more than one skipped
+    item: the owner is told, and nothing is brought back (never guess)."""
+
+    def __init__(self, entries):
+        self.entries = list(entries)
+
+def _skips_data(home=None):
+    """{'hashes': [...], 'entries': [{hash, code, title, kind, at}]}. Older files hold hashes only."""
+    data = _read(root(home) / 'skips.json', {})
+    hashes = data.get('hashes') if isinstance(data.get('hashes'), list) else []
+    entries = data.get('entries') if isinstance(data.get('entries'), list) else []
+    clean_hashes = [h for h in hashes if isinstance(h, str) and h]
+    clean_entries = [e for e in entries if isinstance(e, dict) and isinstance(e.get('hash'), str) and e['hash']]
+    # every hash is a skip, even one an older file recorded without an entry
+    known = {e['hash'] for e in clean_entries}
+    return {'hashes': sorted(set(clean_hashes) | known), 'entries': clean_entries}
+
+
 def skips(home=None):
-    return set(_read(root(home) / 'skips.json', {}).get('hashes') or [])
+    return set(_skips_data(home)['hashes'])
 
 
-def remember_skip(quote_hash, home=None):
+LONG_CODE_MIN = 7   # a typed hash prefix must be longer than a normal six-character code
+
+
+def skipped_entries(home=None):
+    """What /cat unskip can show: entries with words kept, plus hash-only leftovers named honestly.
+    Each entry has 'shown': the code to type. It is the entry's code, unless another skipped item
+    shares that code; then it is a longer code (a prefix of the item's own fingerprint) that
+    names this item alone and works when typed."""
+    data = _skips_data(home)
+    by_hash = {e['hash']: e for e in data['entries']}
+    out = []
+    for h in data['hashes']:
+        e = by_hash.get(h)
+        if e:
+            out.append({'hash': h, 'code': str(e.get('code') or h[:6]), 'title': str(e.get('title') or 'Skipped item'),
+                        'kind': str(e.get('kind') or ''), 'at': e.get('at'), 'named': True})
+        else:
+            out.append({'hash': h, 'code': h[:6], 'title': None, 'kind': '', 'at': None, 'named': False})
+    codes = [o['code'].lower() for o in out]
+    for o in out:
+        o['shown'] = o['code']
+        if codes.count(o['code'].lower()) > 1:
+            others = [x for x in out if x is not o]
+            taken = {x['code'].lower() for x in others}
+            for n in range(LONG_CODE_MIN, len(o['hash']) + 1):
+                cand = o['hash'][:n].lower()
+                if cand not in taken and not any(x['hash'].lower().startswith(cand) for x in others):
+                    o['shown'] = o['hash'][:n]
+                    break
+            else:
+                o['shown'] = o['hash']
+    return out
+
+
+def remember_skip(quote_hash, home=None, code=None, title=None, kind=None, at=None):
+    """Remember one skipped quote. New skips also keep its short title/code (CAT's own folder
+    only) so the owner can recognise it in /cat unskip; the hash still does the deduping, and
+    an older hash-only file keeps working unchanged."""
     with locked(home):
-        s = skips(home)
-        s.add(quote_hash)
-        _write(root(home) / 'skips.json', {'hashes': sorted(s)})
+        data = _skips_data(home)
+        hashes = set(data['hashes'])
+        hashes.add(quote_hash)
+        entries = {e['hash']: dict(e) for e in data['entries']}
+        if title is not None or code is not None:
+            entries[quote_hash] = {'hash': quote_hash, 'code': str(code or quote_hash[:6]),
+                                   'title': str(title or 'Skipped item')[:90], 'kind': str(kind or ''),
+                                   'at': int(at) if at is not None else int(time.time())}
+        _write(root(home) / 'skips.json', {'hashes': sorted(hashes), 'entries': sorted(entries.values(), key=lambda e: e['hash'])})
+
+
+def forget_skip(quote_hash, home=None):
+    """Bring one skipped quote back: drop its hash and its kept short title/code. Returns True if it was skipped.
+
+    The guarantee, stated exactly: items from different chats are separate items (each has its own
+    fingerprint), and un-skipping returns ONE item to how it was before it was skipped. If the same
+    words were saved from chat A and skipped in chat B, un-skipping B offers B again while A stays
+    saved and suppressed. Nothing here touches saved.json."""
+    with locked(home):
+        data = _skips_data(home)
+        if quote_hash not in data['hashes']:
+            return False
+        hashes = [h for h in data['hashes'] if h != quote_hash]
+        entries = [e for e in data['entries'] if e['hash'] != quote_hash]
+        _write(root(home) / 'skips.json', {'hashes': hashes, 'entries': entries})
+        return True
+
+
+def find_skipped(code, home=None):
+    """The skipped entry one typed code names; None when nothing matches; SharedCode when
+    several share it. A code is matched EXACTLY as shown, whatever it contains (six hex
+    characters can be all digits, and old hash-only entries show the first six characters
+    of their fingerprint). A longer code (7+ characters) may also be a prefix of the
+    fingerprint, which is what is shown when two items share a code. A list position is
+    never offered by CAT, and short text that is not a shown code names nothing."""
+    entries = skipped_entries(home)
+    text = str(code or '').strip().lstrip('#').lower()
+    if not text:
+        return None
+    hits = [e for e in entries if text in (e['shown'].lower(), e['code'].lower())]
+    if not hits and len(text) >= LONG_CODE_MIN:
+        hits = [e for e in entries if e['hash'].lower().startswith(text)]
+    if len(hits) == 1:
+        return hits[0]
+    if len(hits) > 1:
+        return SharedCode(hits)
+    return None
 
 
 def saved(home=None):

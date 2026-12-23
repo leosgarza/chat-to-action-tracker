@@ -177,19 +177,23 @@ class ProfileAwareCatDataTest(unittest.TestCase):
 
 
 class BoardGenuiRootUnchangedTest(unittest.TestCase):
-    """The board's drawing-tool lookup is byte-identical to base 3528b9cf:
-    living_board.py / build_front_door.py are unchanged, and the GenUI root
-    they resolve still comes from hermes_home() / $HERMES_GENUI_PLUGIN."""
+    """The board's drawing-tool lookup is unchanged from base 3528b9cf: living_board.py is
+    byte-identical, and build_front_door.py's GenUI root still comes from
+    hermes_home() / $HERMES_GENUI_PLUGIN. (build_front_door.py itself gained plain
+    project-tab titles in the 2026-12-23 fixes, so only its lookup lines are pinned.)"""
 
     BASE = '3528b9cf33dd4e0059e4ed5fd22aa34e8a392953'
-    # SHA-256 of each board file at base 3528b9cf. These pin the base identity
-    # with no repository needed, so the proof also runs from a source archive.
+    # SHA-256 of living_board.py at base 3528b9cf (unchanged). build_front_door.py is
+    # pinned by its lookup lines below instead of a whole-file hash.
     BASE_SHA256 = {
         'cat_tracker/living_board.py':
             'bfb479e1924fbf56c902281ac7eb9de7eb05a0977e899fdc588892e8eed9a98c',
-        'cat_tracker/build_front_door.py':
-            '00adb2f4135bd7df416e5ad38cd2395766eb9ba7bbf0ea18320b5bdd6db12bc5',
     }
+    # The GenUI-root resolution lines in build_front_door.py, exactly as at base.
+    LOOKUP_LINES = (
+        "    root = Path(plugin_root or os.environ.get('HERMES_GENUI_PLUGIN') or paths.hermes_home() / 'plugins' / 'hermes-genui')",
+        "    if not (root / 'core/store.py').is_file() or not (root / 'core/check.py').is_file():",
+    )
 
     def _git(self, *args):
         """Run git in this repo; None when the base history is unavailable
@@ -205,18 +209,20 @@ class BoardGenuiRootUnchangedTest(unittest.TestCase):
         for rel, expected in self.BASE_SHA256.items():
             actual = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
             self.assertEqual(actual, expected, rel)
+        text = (ROOT / 'cat_tracker/build_front_door.py').read_text(encoding='utf-8')
+        for line in self.LOOKUP_LINES:
+            self.assertIn(line, text)
 
     def test_board_files_match_base_blob_hashes(self):
-        """The embedded hashes above are also checked against git when the
+        """The embedded proof above is also checked against git when the
         history is present; in a source archive this proof skips cleanly."""
         if self._git('rev-parse', '--verify', f'{self.BASE}^{{commit}}') is None:
             self.skipTest('git history for base 3528b9cf unavailable '
-                          '(source archive without .git); embedded SHA-256 '
-                          'proof in test_board_files_match_base still applies')
-        for rel in ('cat_tracker/living_board.py', 'cat_tracker/build_front_door.py'):
-            base_blob = self._git('rev-parse', f'{self.BASE}:{rel}').stdout.strip()
-            head_blob = self._git('rev-parse', f'HEAD:{rel}').stdout.strip()
-            self.assertEqual(head_blob, base_blob, rel)
+                          '(source archive without .git); embedded proof '
+                          'in test_board_files_match_base still applies')
+        base_blob = self._git('rev-parse', f'{self.BASE}:cat_tracker/living_board.py').stdout.strip()
+        head_blob = self._git('rev-parse', 'HEAD:cat_tracker/living_board.py').stdout.strip()
+        self.assertEqual(head_blob, base_blob, 'cat_tracker/living_board.py')
 
     def test_genui_root_resolution_matches_base(self):
         """With HERMES_HOME at the gateway profile and no explicit GenUI root,

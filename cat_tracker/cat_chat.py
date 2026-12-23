@@ -69,6 +69,9 @@ HELP = """CAT — Chat-to-Action Tracker. Catch the ideas, decisions and promise
 Your choices, for a caught item (its code, or its number in /cat status): /cat save <code> or /cat keep <code> (idea or decision, as suggested) ·
   /cat idea <code> · /cat decision <code> · /cat todo <code> <project or Inbox> · /cat project <code> [name] ·
   /cat add <code> <project> · /cat skip <code>.  Only a command you type can choose; the assistant cannot.
+  /cat unskip [<code>]      see what you skipped, or bring one back by its code (by code only, never by list
+                             position; only a command you type can do this; repeating it does nothing;
+                             items you already saved are never brought back)
   A to-do or project is shown first, then /cat yes <code> (or /cat confirm <code>) creates it. Optional details: done="…" owner="…" first="…"
   worker=<name> (only then does a bot start) share-quote (puts the chat words in the card; otherwise they stay private)"""
 
@@ -380,6 +383,48 @@ class Cat:
         res['message'] = f"{MARK} {res['message']}"
         return res
 
+    def unskip(self, code=''):
+        """Typed /cat unskip only (the assistant's tool still refuses). No code lists what was
+        skipped; a code brings that one back so the same words may be offered once more.
+        Repeating it is a harmless no-op, and an item already saved is never restored.
+        Items from different chats are separate items: un-skipping one returns that item to how it was
+        before it was skipped, so the same words saved from another chat stay saved (and suppressed)."""
+        entries = store.skipped_entries(self.home)
+        code = str(code or '').strip()
+        if not code:
+            if not entries:
+                return f'{MARK} Nothing is skipped right now, so there is nothing to bring back.'
+            lines = [f'{MARK} Skipped items — type /cat unskip <code> to bring one back so it may be offered again. '
+                     'CAT keeps a short title and code for each skipped item, in its own folder on this computer; '
+                     'the title may repeat some or all of the original wording.']
+            for e in entries:
+                if e['named']:
+                    kind = f" ({eng.KIND_WORDS.get(e['kind'], e['kind'])})" if e.get('kind') in eng.KIND_WORDS else ''
+                    lines.append(f"• {e['title']}{kind}  [{e['shown']}]")
+                else:
+                    lines.append(f"• An older skip — no words kept, so CAT cannot show what it was  [{e['shown']}]")
+            if any(not e['named'] for e in entries):
+                lines.append('Older skips were kept as fingerprints only (no words kept). CAT cannot show what they were, '
+                             'but typing /cat unskip <code> with the code shown still brings that one back.')
+            lines.append('Nothing is brought back until you type a code. Items you already saved are never brought back.')
+            return '\n'.join(lines)
+        hit = store.find_skipped(code, self.home)
+        if isinstance(hit, store.SharedCode):
+            titles = '; '.join(f"“{e['title']}” — type {e['shown']}" if e['named']
+                               else f"an older skip — type {e['shown']}" for e in hit.entries)
+            return (f"{MARK} More than one skipped item shares the code “{code[:20]}” ({titles}), "
+                    'so nothing was brought back. Type the longer code shown for the one you want, '
+                    'or type /cat unskip with no code to see what is skipped.')
+        if hit is None:
+            return (f"{MARK} Nothing skipped matches “{code[:20]}”, so nothing was brought back. "
+                    'Type /cat unskip with no code to see what is skipped. Repeating an un-skip does nothing.')
+        store.forget_skip(hit['hash'], self.home)
+        if hit['named']:
+            return (f"{MARK} Brought back: “{hit['title']}” [{hit['code']}]. CAT may offer those words once more "
+                    'the next time they are caught. Nothing was saved; type /cat status once it is offered again.')
+        return (f"{MARK} Brought back an older skip [{hit['code']}]. CAT kept no words for it, so it cannot say what it was; "
+                'the same words may be offered once more the next time they are caught.')
+
     # ------------------------------------------------------------ the slash command
     def command(self, raw_args, session_id=None, **_ctx):
         text = (raw_args or '').strip()
@@ -408,6 +453,8 @@ class Cat:
             return self.confirm(code)['message'] if code else f'{MARK} Say which item: /cat yes <code>.'
         if word == 'allow':
             return self.allow(session_id, _ctx.get('session_key'))
+        if word in ('unskip', 'un-skip', 'bringback', 'bring-back'):
+            return self.unskip(rest.split(' ')[0] if rest else '')
         if word == 'model':
             s = cfg.load(self.home)
             return (f"{MARK} The nightly sweep's model: {s['model'] or 'not chosen'}" + (f" via {s['provider']}" if s['provider'] else '') +

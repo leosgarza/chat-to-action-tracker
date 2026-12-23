@@ -5,7 +5,8 @@ Deterministic, read-only, zero-token. It never prints a timestamp, so an unchang
 
 Face, top to bottom:
   1. `callout`  the verdict: one sentence in words; every number lives in a list title next to its rows.
-  2. `columns`  Waiting on you (list) | Work in motion (list; shelves read through the subtitle: running /
+  2. `columns`  (always at most 3 children; extra waiting lists and the cut-short note follow it as their own blocks)
+                Waiting on you (list) | Work in motion (list; shelves read through the subtitle: running /
                 in review · round N / queued / finished) | On hold, not on you (list, with the reason category).
   3. `columns`  Projects (structured table, one row per ACTIVE project; each row opens a compact ladder and
                 who holds the next step) | Plan-progress chart (every bar opens "Held by: ...").
@@ -441,6 +442,8 @@ def why_details(project, behind, ask, waiting, where, extra=()):
 
 
 INFO_TITLE = 'Why does this need me?'
+MAX_IN_COLUMNS = 3          # the drawing tool keeps 3 children per columns block (its checker refuses more)
+MAX_MORE_LISTS = 2 * MAX_IN_COLUMNS   # extra waiting lists drawn: two columns blocks, so the face stays within FACE_BLOCK_CAP
 MAX_WAITING_INFO = 12      # upstream GenUI allows 12 items with details per block (24 per board)
 MAX_WAITING_TEXT = 8
 
@@ -462,7 +465,49 @@ def why_section(rows):
     for row in rows[:MAX_WAITING_TEXT]:
         lines = ' '.join(f"{d['label']}: {d['note']}" for d in row.get('details') or [])
         kids.append({'type': 'text', 'text': f"{row['title']}. {lines}"})
+    if len(rows) > MAX_WAITING_TEXT:
+        rest = len(rows) - MAX_WAITING_TEXT
+        kids.append({'type': 'text', 'text': (
+            f"{_words(rest, 'more waiting row')} not explained here. "
+            'Open each one on your Hermes job board or in its project chat to see why it needs you.')})
     return {'type': 'section', 'title': INFO_TITLE, 'collapsed': True, 'children': kids} if kids else None
+
+
+def waiting_cut_note(total):
+    """Say when the per-row help is cut short: how many waiting rows have no pop-out help,
+    out of how many waiting in all, and where the rest can be seen. None at or under the cap,
+    so short lists look exactly as they did before. The rows themselves are never omitted:
+    the waiting list is split into drawing-tool-sized lists (see waiting_lists) so every
+    row still draws. The note itself is carried in a drawn text block beside those lists,
+    because the drawing tool's list reader keeps only type/title/ranked/max/items and
+    would silently drop a `note` field on the list."""
+    if total <= MAX_WAITING_INFO:
+        return None
+    rest = total - MAX_WAITING_INFO
+    return (f"{rest} of the {_words(total, 'waiting row')} {'has' if rest == 1 else 'have'} "
+            f"no \u201c{INFO_TITLE}\u201d help.")
+
+
+LIST_DRAW_CAP = 12          # the drawing tool keeps 12 rows per list
+
+# Work in motion / On hold are cut at the drawing tool's 12 rows. The sentence below is the one
+# place the missing number is said; validate() reads it back with CUT_LIST_RE, so a title that
+# carries a true total is accepted only when the page states the matching number not shown.
+CUT_LISTS = {'Work in motion': 'Work in motion', 'On hold': 'On hold'}
+CUT_LIST_RE = re.compile(r'(Work in motion|On hold) has (\d+) rows?; (\d+) (?:is|are) not shown')
+WAITING_NOTE_RE = re.compile(r'waiting rows? (?:has|have) no ')   # marks the waiting part of the note
+
+# The installed reader keeps at most this many characters of a text block and silently drops the end
+# (cutAtWord(text, 600) in its text reader: longer text is cut and ends in an ellipsis).
+READER_TEXT_LIMIT = 600
+WHERE_ALL = 'You can see every job on your Hermes job board.'     # said once, after all the lists
+
+
+def list_cut_note(name, total, drawn):
+    """One plain sentence, or None when every row is drawn."""
+    if total <= drawn:
+        return None
+    return f"{name} has {_words(total, 'row')}; {total - drawn} {'is' if total - drawn == 1 else 'are'} not shown."
 
 
 WHERE_JOB = 'Open the job on your Hermes job board and answer there.'
@@ -602,9 +647,11 @@ def hold_rows(projects, tasks, notes, tab_keys, home_sessions, chat, now, names=
     return rows
 
 
-def work_rows(tasks, notes, tab_keys, home_sessions, stats, projects, chat, now, names=None):
+def work_rows(tasks, notes, tab_keys, home_sessions, stats, projects, chat, now, names=None, cap=WORK_CAP):
     """Work in motion: running first, then in review, queued, finished today. The subtitle
-    names the shelf; the pop-out says Doing/Testing — never a bare status."""
+    names the shelf; the pop-out says Doing/Testing — never a bare status. `cap=None`
+    returns every row in that order (build() takes the true total from it, then draws the
+    first WORK_CAP and says how many are not shown)."""
     rows = []
     rounds = (stats or {}).get('review_rounds') or {}
 
@@ -656,7 +703,7 @@ def work_rows(tasks, notes, tab_keys, home_sessions, stats, projects, chat, now,
         rows.append({'title': f"{_words(rest, 'job')} more finished today", 'subtitle': 'finished', 'icon': 'check',
                      'details': [{'label': 'Also done', 'note': clip(
                          '; '.join(_title_of(x[1]) for x in done[DONE_TODAY_CAP:][:4]), 120)}]})
-    return rows[:WORK_CAP]
+    return rows if cap is None else rows[:cap]
 
 
 def held_by(p, nxt, steps, open_cards, notes, blocked_ids, names=None):
@@ -915,13 +962,14 @@ def build(facts):
 
     waiting = with_info(waiting_rows(projects, tasks, notes, plans, tab_keys, home_sessions, chat, now, names))
     holds = hold_rows(projects, tasks, notes, tab_keys, home_sessions, chat, now, names)
-    work = work_rows(tasks, notes, tab_keys, home_sessions, stats, projects, chat, now, names)
+    work_all = work_rows(tasks, notes, tab_keys, home_sessions, stats, projects, chat, now, names, cap=None)
+    work = work_all[:WORK_CAP]      # drawn; the title and shelf counts below use work_all (the true numbers)
     trows = project_table_rows(projects, notes, plans, tasks, tab_keys, home_sessions, chat, now, names)
     planned = [p for p in projects if p['_steps'] and any(s['state'] != 'done' for s in p['_steps'])]
     active = [p for p in projects if p.get('status') == 'active']
 
-    shelf = lambda word: sum(1 for r in work if str(r['subtitle']).startswith(word))
-    computed = {'waiting': len(waiting), 'holds': len(holds), 'work': len(work),
+    shelf = lambda word: sum(1 for r in work_all if str(r['subtitle']).startswith(word))
+    computed = {'waiting': len(waiting), 'holds': len(holds), 'work': len(work_all),
                 'running': shelf('running'), 'queued': shelf('queued'), 'review': shelf('in review'),
                 'done_today': shelf('finished'), 'active': len(active), 'plans': len(planned),
                 'no_next': sum(1 for r in trows if r['cells']['next']['text'] == NO_NEXT),
@@ -936,8 +984,45 @@ def build(facts):
     work_list = {'type': 'list', 'title': f"Work in motion · {computed['work']}",
                  'items': work or [{'title': NO_BOTS, 'icon': 'moon'}]}
     hold_list = {'type': 'list', 'title': f"On hold, not on you · {len(holds)}",
-                 'items': holds or [{'title': NOTHING_STUCK, 'icon': 'check'}]}
+                 'items': holds[:LIST_DRAW_CAP] or [{'title': NOTHING_STUCK, 'icon': 'check'}]}
+    # Work in motion and On hold are cut at 12 rows by the drawing tool: say so on the page.
+    list_cuts = [x for x in (
+        list_cut_note('Work in motion', len(work_all), len(work)),
+        list_cut_note('On hold', len(holds), min(len(holds), LIST_DRAW_CAP))) if x]
+    # The drawing tool keeps at most 12 rows per list (MAX_ITEMS3 in its list
+    # reader) and at most 3 children per columns block (MAX_COLUMNS2; the Python
+    # checker refuses more). So the first row is always exactly three lists
+    # (Waiting, Work in motion, On hold), a long waiting list is split into
+    # 12-row lists titled "More waiting on you · N", and those extra lists and
+    # the cut-short note sit in their own valid blocks right after that row,
+    # still next to the first waiting list. Every row still draws. The note is
+    # a text block (a list `note` field would be dropped by the reader).
+    row_extra = []
+    cut = waiting_cut_note(computed['waiting'])
+    if len(waiting) > MAX_WAITING_INFO:
+        first_rows, rest_rows = waiting[:MAX_WAITING_INFO], waiting[MAX_WAITING_INFO:]
+        waiting_list = {'type': 'list', 'title': f"Waiting on you · {len(first_rows)}",
+                        'items': first_rows}
+        more_lists = [{'type': 'list',
+                       'title': f"More waiting on you · {len(rest_rows[i:i + MAX_WAITING_INFO])}",
+                       'items': rest_rows[i:i + MAX_WAITING_INFO]}
+                      for i in range(0, len(rest_rows), MAX_WAITING_INFO)]
+        drawn = MAX_WAITING_INFO + MAX_MORE_LISTS * MAX_WAITING_INFO
+        if len(waiting) > drawn:
+            # The face holds a fixed number of blocks, so say on screen how many waiting rows
+            # are not drawn on this page at all (they are still waiting; the job board has them).
+            more_lists = more_lists[:MAX_MORE_LISTS]
+            cut = (f"{cut} {_words(len(waiting) - drawn, 'waiting row')} "
+                   f"{'is' if len(waiting) - drawn == 1 else 'are'} not drawn at all because the page is full.")
+        if cut or list_cuts:
+            row_extra.append({'type': 'text', 'text': ' '.join(([cut] if cut else []) + list_cuts + [WHERE_ALL])})
+        for i in range(0, len(more_lists), MAX_IN_COLUMNS):
+            chunk = more_lists[i:i + MAX_IN_COLUMNS]
+            row_extra.append({'type': 'columns', 'children': chunk} if len(chunk) > 1 else chunk[0])
+    if list_cuts and not row_extra:      # the face holds 8 blocks: join into the cut-short block when there is one
+        row_extra.append({'type': 'text', 'text': ' '.join(list_cuts + [WHERE_ALL])})
     blocks.append({'type': 'columns', 'children': [waiting_list, work_list, hold_list]})
+    blocks.extend(row_extra)
     # Row two gives the Projects table half the page (it was a third and wrapped to 3-4 lines).
     shown_rows = trows[:TABLE_ROW_CAP]
     second = ([{'type': 'table', 'caption': f"Projects · {len(shown_rows)}",
@@ -1032,6 +1117,15 @@ def validate(blocks, facts=None):
         title = str((r.get('title') if isinstance(r, dict) else r) or '')
         return title in QUIET_ROWS
 
+    # What the page itself says about cut lists: {list name: (true total, number not shown)}.
+    said = {}
+    for b in blocks:
+        for node in _deep(b):
+            if node.get('type') == 'text':
+                for name, total, hidden in CUT_LIST_RE.findall(str(node.get('text', ''))):
+                    said[name] = (int(total), int(hidden))
+    used_said = set()
+
     for b in blocks:
         for node in _deep(b):
             t = node.get('type')
@@ -1041,7 +1135,11 @@ def validate(blocks, facts=None):
                 m = re.search(r'· (\d+)\s*$', label.strip())
                 if m:
                     data_rows = [r for r in rows if isinstance(r, dict) and not is_quiet_row(r)]
-                    if int(m.group(1)) != len(data_rows):
+                    cut_name = next((n for n in CUT_LISTS if label.strip().startswith(n)), None) if t == 'list' else None
+                    if cut_name in said and said[cut_name][0] == int(m.group(1)) \
+                            and said[cut_name][1] > 0 and said[cut_name][0] == len(data_rows) + said[cut_name][1]:
+                        used_said.add(cut_name)      # a true total, matched by the number the page says is not shown
+                    elif int(m.group(1)) != len(data_rows):
                         problems.append(f'“{clip(label, 40)}” count does not match its rows ({len(data_rows)})')
                 total = 0
                 for r in rows:
@@ -1065,7 +1163,17 @@ def validate(blocks, facts=None):
                     problems.append('a chart bar opens nothing — every bar must do a job')
 
     callout = next((b for b in blocks if b.get('type') in ('heading', 'callout')), None)
-    flat = [x for b in blocks if b.get('type') == 'columns' for x in b.get('children') or [] if isinstance(x, dict)]
+    # The lists and table of the face: top-level blocks, and the children of any columns block.
+    flat = []
+    for b in blocks:
+        if b.get('type') == 'columns':
+            for x in _columns_children(b):
+                flat.append(x)
+        else:
+            flat.append(b)
+    for b in blocks:
+        if b.get('type') == 'columns' and len(b.get('children') or []) > MAX_IN_COLUMNS:
+            problems.append(f"a columns block holds {len(b['children'])} children, the drawing tool keeps {MAX_IN_COLUMNS}")
     waiting_list = next((b for b in flat if str(b.get('title', '')).startswith('Waiting on you')), None)
     work_list = next((b for b in flat if str(b.get('title', '')).startswith('Work in motion')), None)
     table = next((b for b in flat if b.get('type') == 'table'), None)
@@ -1074,9 +1182,31 @@ def validate(blocks, facts=None):
         if isinstance(node, dict) and 'run' in node:
             problems.append(f'“{clip(node.get("label") or node.get("title") or "?", 30)}” sends instead of drafting (run)')
     # Counts live only in list/table/chart titles directly above their rows; the verdict is words.
+    # The one exception is the cut-short note: a drawn text block beside the waiting
+    # lists saying how many waiting rows have no pop-out help (its numbers belong to
+    # the waiting rows, exactly what the lists themselves carry). Every other free
+    # text number is still refused.
+    for name in sorted(set(said) - used_said):
+        problems.append(f'the page says “{name}” has rows not shown, its title does not carry the matching total')
     for b in blocks:
-        if b.get('type') in ('callout', 'heading', 'text') and re.search(r'\d', str(b.get('text', ''))):
+        if b.get('type') in ('callout', 'heading') and re.search(r'\d', str(b.get('text', ''))):
             problems.append('a free-floating number: “' + clip(str(b.get('text')), 40) + '”')
+        if b.get('type') == 'text' and re.search(r'\d', str(b.get('text', ''))) \
+                and not WAITING_NOTE_RE.search(str(b.get('text', ''))) \
+                and not (CUT_LIST_RE.search(str(b.get('text', ''))) and 'not shown' in str(b.get('text', ''))):
+            problems.append('a free-floating number: “' + clip(str(b.get('text')), 40) + '”')
+        if b.get('type') == 'text' and len(str(b.get('text', '')).strip()) > READER_TEXT_LIMIT:
+            problems.append(f'a text block is {len(str(b.get("text", "")).strip())} characters; the drawing tool keeps '
+                            f'{READER_TEXT_LIMIT} and would drop the end: “' + clip(str(b.get('text')), 40) + '”')
+    if waiting_list is not None and any(str(x.get('title', '')).startswith('More waiting on you') for x in flat):
+        shown_total = sum(1 for x in flat if str(x.get('title', '')).startswith(('Waiting on you', 'More waiting on you'))
+                          for r in x.get('items') or [] if not is_quiet_row(r))
+        if callout:
+            vtext0 = str(callout.get('text', ''))
+            if vtext0.startswith('Something waits on you') and not shown_total:
+                problems.append('verdict says something waits on you, the lists are empty')
+            elif vtext0.startswith('Nothing waits on you') and shown_total:
+                problems.append(f'verdict says nothing waits on you, the lists show {shown_total}')
     if callout:
         vtext = str(callout.get('text', ''))
         if waiting_list is not None:
@@ -1134,6 +1264,10 @@ def repair(blocks, facts, names=()):
             safety.log_once('portfolio', p)
         return [dict(b) for b in DEGRADED_FACE], problems
     return fixed, problems
+
+
+def _columns_children(block):
+    return [x for x in block.get('children') or [] if isinstance(x, dict)]
 
 
 def readback(blocks):
